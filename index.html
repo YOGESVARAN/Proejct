@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-    <title>Water Flow Monitoring System | Smart Leak Detection</title>
+    <title>AquaGuard | Smart Water Flow & Leak Detection System</title>
     
     <!-- Firebase SDK -->
     <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
@@ -24,9 +24,14 @@
 
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background: linear-gradient(135deg, #0b2b3d 0%, #1a4a6f 100%);
             min-height: 100vh;
             padding: 20px;
+            transition: background 0.3s ease;
+        }
+
+        body.alert-active {
+            background: linear-gradient(135deg, #4a0e1c 0%, #7a1f3a 100%);
         }
 
         .container {
@@ -66,6 +71,8 @@
             padding: 20px;
             box-shadow: 0 10px 30px rgba(0,0,0,0.2);
             transition: transform 0.3s ease, box-shadow 0.3s ease;
+            backdrop-filter: blur(5px);
+            background: rgba(255, 255, 255, 0.95);
         }
 
         .card:hover {
@@ -75,7 +82,7 @@
 
         .card-title {
             font-size: 1.1em;
-            color: #666;
+            color: #555;
             margin-bottom: 10px;
             display: flex;
             align-items: center;
@@ -89,13 +96,13 @@
         .card-value {
             font-size: 2.5em;
             font-weight: bold;
-            color: #333;
+            color: #1a2a3a;
             margin-bottom: 5px;
         }
 
         .card-unit {
             font-size: 0.9em;
-            color: #999;
+            color: #888;
         }
 
         .trend {
@@ -105,13 +112,14 @@
             border-top: 1px solid #eee;
         }
 
-        .trend.up { color: #4caf50; }
-        .trend.down { color: #f44336; }
+        .trend.up { color: #f39c12; }
+        .trend.down { color: #2ecc71; }
 
         /* Leak Alert Card */
         .alert-card {
-            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
             color: white;
+            animation: subtle-pulse 2s infinite;
         }
 
         .alert-card .card-title,
@@ -123,27 +131,59 @@
             font-size: 1.8em;
         }
 
+        @keyframes subtle-pulse {
+            0%, 100% { box-shadow: 0 10px 30px rgba(0,0,0,0.2); }
+            50% { box-shadow: 0 10px 40px rgba(231, 76, 60, 0.5); }
+        }
+
         .alert-status {
             display: inline-block;
             padding: 5px 15px;
-            border-radius: 20px;
+            border-radius: 30px;
             font-weight: bold;
             margin-top: 10px;
         }
 
         .alert-status.normal {
-            background: rgba(255,255,255,0.3);
+            background: rgba(46, 204, 113, 0.9);
             color: white;
         }
 
         .alert-status.leak {
             background: #ff0000;
             animation: pulse 1s infinite;
+            box-shadow: 0 0 15px rgba(255,0,0,0.6);
         }
 
         @keyframes pulse {
             0%, 100% { transform: scale(1); opacity: 1; }
-            50% { transform: scale(1.05); opacity: 0.8; }
+            50% { transform: scale(1.05); opacity: 0.9; }
+        }
+
+        /* Valve status indicator */
+        .valve-status {
+            margin-top: 12px;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(0,0,0,0.08);
+            padding: 6px 12px;
+            border-radius: 40px;
+            width: fit-content;
+        }
+
+        .valve-led {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #2ecc71;
+            transition: all 0.2s;
+        }
+
+        .valve-led.closed {
+            background: #e74c3c;
+            box-shadow: 0 0 6px #e74c3c;
         }
 
         /* Charts */
@@ -163,7 +203,7 @@
 
         .chart-card h3 {
             margin-bottom: 20px;
-            color: #333;
+            color: #1a2a3a;
             display: flex;
             align-items: center;
             gap: 10px;
@@ -184,7 +224,7 @@
 
         .table-container h3 {
             margin-bottom: 20px;
-            color: #333;
+            color: #1a2a3a;
             display: flex;
             align-items: center;
             gap: 10px;
@@ -198,17 +238,22 @@
         th, td {
             padding: 12px;
             text-align: left;
-            border-bottom: 1px solid #eee;
+            border-bottom: 1px solid #e2e8f0;
         }
 
         th {
-            background: #f5f5f5;
-            color: #666;
+            background: #f0f4f8;
+            color: #2d3748;
             font-weight: 600;
         }
 
         tr:hover {
-            background: #f9f9f9;
+            background: #f7fafc;
+        }
+
+        .leak-row {
+            background: #fff5f5 !important;
+            border-left: 3px solid #e53e3e;
         }
 
         /* Connection Status */
@@ -216,30 +261,33 @@
             position: fixed;
             top: 20px;
             right: 20px;
-            background: white;
-            padding: 10px 20px;
-            border-radius: 30px;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            background: rgba(0,0,0,0.75);
+            backdrop-filter: blur(8px);
+            padding: 8px 18px;
+            border-radius: 40px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
             display: flex;
             align-items: center;
             gap: 10px;
             z-index: 1000;
+            font-size: 0.85rem;
+            color: white;
         }
 
         .status-dot {
             width: 10px;
             height: 10px;
             border-radius: 50%;
-            background: #4caf50;
-            animation: blink 2s infinite;
+            background: #2ecc71;
+            animation: soft-blink 1.8s infinite;
         }
 
         .status-dot.disconnected {
-            background: #f44336;
+            background: #e74c3c;
             animation: none;
         }
 
-        @keyframes blink {
+        @keyframes soft-blink {
             0%, 100% { opacity: 1; }
             50% { opacity: 0.5; }
         }
@@ -257,149 +305,181 @@
             .header h1 {
                 font-size: 1.8em;
             }
+            
+            .connection-status {
+                top: 10px;
+                right: 10px;
+                padding: 5px 12px;
+                font-size: 0.7rem;
+            }
+        }
+        
+        /* custom scroll */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 10px;
         }
     </style>
 </head>
 <body>
     <div class="connection-status" id="connectionStatus">
         <div class="status-dot" id="statusDot"></div>
-        <span id="statusText">Connecting...</span>
+        <span id="statusText">Connecting to Firebase...</span>
     </div>
 
     <div class="container">
         <div class="header">
-            <h1><i class="fas fa-tint"></i> Water Flow Monitoring System</h1>
-            <p>Real-time leak detection and flow rate monitoring</p>
+            <h1><i class="fas fa-water"></i> AquaGuard · Smart Flow Monitor</h1>
+            <p>Real-time leak detection · Automated solenoid control · IoT analytics</p>
         </div>
 
         <div class="status-grid">
             <div class="card">
                 <div class="card-title">
-                    <i class="fas fa-arrow-right" style="color: #2196f3;"></i>
-                    <span>Inlet Flow Rate</span>
+                    <i class="fas fa-faucet" style="color: #3498db;"></i>
+                    <span>Inlet Flow Rate (Sensor 1)</span>
                 </div>
                 <div class="card-value" id="flow1Value">0.0</div>
                 <div class="card-unit">Liters per minute (L/min)</div>
-                <div class="trend" id="flow1Trend">—</div>
+                <div class="trend" id="flow1Trend"><i class="fas fa-chart-line"></i> Awaiting data</div>
             </div>
 
             <div class="card">
                 <div class="card-title">
-                    <i class="fas fa-arrow-left" style="color: #4caf50;"></i>
-                    <span>Outlet Flow Rate</span>
+                    <i class="fas fa-tint" style="color: #2ecc71;"></i>
+                    <span>Outlet Flow Rate (Sensor 2)</span>
                 </div>
                 <div class="card-value" id="flow2Value">0.0</div>
                 <div class="card-unit">Liters per minute (L/min)</div>
-                <div class="trend" id="flow2Trend">—</div>
+                <div class="trend" id="flow2Trend"><i class="fas fa-chart-line"></i> Awaiting data</div>
             </div>
 
             <div class="card">
                 <div class="card-title">
-                    <i class="fas fa-chart-line" style="color: #ff9800;"></i>
-                    <span>Water Loss</span>
+                    <i class="fas fa-percent" style="color: #f39c12;"></i>
+                    <span>Water Loss Estimate</span>
                 </div>
                 <div class="card-value" id="lossValue">0.0</div>
-                <div class="card-unit">Percentage (%)</div>
+                <div class="card-unit">Percentage difference (%)</div>
                 <div class="trend" id="lossTrend">—</div>
             </div>
 
-            <div class="card alert-card">
+            <div class="card alert-card" id="alertCard">
                 <div class="card-title">
-                    <i class="fas fa-exclamation-triangle"></i>
-                    <span>Leak Detection Status</span>
+                    <i class="fas fa-shield-alt"></i>
+                    <span>Leak Detection & Protection</span>
                 </div>
                 <div class="card-value" id="leakStatus">NORMAL</div>
-                <div class="alert-status normal" id="leakAlert">✓ No Leak Detected</div>
+                <div class="alert-status normal" id="leakAlert">✓ System Normal · No Leak</div>
+                <div class="valve-status" id="valveStatusUI">
+                    <div class="valve-led" id="valveLed"></div>
+                    <span id="valveText">Valve OPEN · Flow active</span>
+                </div>
             </div>
         </div>
 
         <div class="charts-grid">
             <div class="chart-card">
-                <h3><i class="fas fa-chart-line"></i> Flow Rate History</h3>
+                <h3><i class="fas fa-chart-line" style="color: #3498db;"></i> Flow Rate Comparison (L/min)</h3>
                 <canvas id="flowChart"></canvas>
             </div>
             <div class="chart-card">
-                <h3><i class="fas fa-chart-area"></i> Water Loss Trend</h3>
+                <h3><i class="fas fa-chart-area" style="color: #e67e22;"></i> Water Loss Trend (%)</h3>
                 <canvas id="lossChart"></canvas>
             </div>
         </div>
 
         <div class="table-container">
-            <h3><i class="fas fa-history"></i> Recent Data Logs</h3>
+            <h3><i class="fas fa-list-ul"></i> Recent Telemetry Logs</h3>
             <table id="dataTable">
                 <thead>
                     <tr>
                         <th>Timestamp</th>
-                        <th>Inlet Flow (L/min)</th>
-                        <th>Outlet Flow (L/min)</th>
+                        <th>Inlet (L/min)</th>
+                        <th>Outlet (L/min)</th>
                         <th>Loss (%)</th>
                         <th>Leak Status</th>
+                        <th>Solenoid</th>
                     </tr>
                 </thead>
                 <tbody id="tableBody">
-                    <tr>
-                        <td colspan="5" style="text-align: center;">Loading data...</td>
-                    </tr>
+                    <tr><td colspan="6" style="text-align: center;">Waiting for sensor data...</td></tr>
                 </tbody>
             </table>
         </div>
     </div>
 
     <script>
-        // Firebase Configuration
+        // ================= FIREBASE CONFIGURATION =================
         const firebaseConfig = {
             apiKey: "AIzaSyAJS0ubhw3tLqnJZdc3EKm0WBzECe3iQos",
             authDomain: "project-afc39.firebaseapp.com",
             databaseURL: "https://project-afc39-default-rtdb.asia-southeast1.firebasedatabase.app",
             projectId: "project-afc39",
             storageBucket: "project-afc39.firebasestorage.app",
-            messagingSenderId: "your_sender_id",
-            appId: "your_app_id"
+            messagingSenderId: "1012385020772",
+            appId: "1:1012385020772:web:example123"
         };
 
         // Initialize Firebase
         firebase.initializeApp(firebaseConfig);
         const database = firebase.database();
 
-        // Chart instances
+        // ---------- Chart Globals ----------
         let flowChart, lossChart;
-        let flowData = {
+        const MAX_POINTS = 24;   // show last 24 readings
+
+        let flowHistory = {
             labels: [],
             inlet: [],
             outlet: []
         };
         
-        let lossData = {
+        let lossHistory = {
             labels: [],
             values: []
         };
 
-        // Maximum data points to display
-        const MAX_DATA_POINTS = 20;
+        // previous values for trend
+        let prevFlow1 = null, prevFlow2 = null, prevLoss = null;
 
-        // Initialize charts
+        // ---------- Initialize Charts ----------
         function initCharts() {
-            const ctx1 = document.getElementById('flowChart').getContext('2d');
-            flowChart = new Chart(ctx1, {
+            const ctxFlow = document.getElementById('flowChart').getContext('2d');
+            flowChart = new Chart(ctxFlow, {
                 type: 'line',
                 data: {
-                    labels: flowData.labels,
+                    labels: flowHistory.labels,
                     datasets: [
                         {
-                            label: 'Inlet Flow',
-                            data: flowData.inlet,
-                            borderColor: '#2196f3',
-                            backgroundColor: 'rgba(33, 150, 243, 0.1)',
-                            tension: 0.4,
-                            fill: true
+                            label: 'Inlet Flow (S1)',
+                            data: flowHistory.inlet,
+                            borderColor: '#3498db',
+                            backgroundColor: 'rgba(52, 152, 219, 0.1)',
+                            borderWidth: 2.5,
+                            tension: 0.3,
+                            fill: true,
+                            pointRadius: 3,
+                            pointBackgroundColor: '#3498db'
                         },
                         {
-                            label: 'Outlet Flow',
-                            data: flowData.outlet,
-                            borderColor: '#4caf50',
-                            backgroundColor: 'rgba(76, 175, 80, 0.1)',
-                            tension: 0.4,
-                            fill: true
+                            label: 'Outlet Flow (S2)',
+                            data: flowHistory.outlet,
+                            borderColor: '#2ecc71',
+                            backgroundColor: 'rgba(46, 204, 113, 0.05)',
+                            borderWidth: 2.5,
+                            tension: 0.3,
+                            fill: true,
+                            pointRadius: 3,
+                            pointBackgroundColor: '#2ecc71'
                         }
                     ]
                 },
@@ -407,245 +487,308 @@
                     responsive: true,
                     maintainAspectRatio: true,
                     plugins: {
-                        legend: {
-                            position: 'top',
-                        }
+                        legend: { position: 'top' },
+                        tooltip: { mode: 'index', intersect: false }
                     },
                     scales: {
-                        y: {
-                            beginAtZero: true,
-                            title: {
-                                display: true,
-                                text: 'Flow Rate (L/min)'
-                            }
-                        },
-                        x: {
-                            title: {
-                                display: true,
-                                text: 'Time'
-                            }
-                        }
+                        y: { beginAtZero: true, title: { display: true, text: 'Flow Rate (L/min)' } },
+                        x: { title: { display: true, text: 'Recent Updates' }, ticks: { maxRotation: 45, autoSkip: true } }
                     }
                 }
             });
 
-            const ctx2 = document.getElementById('lossChart').getContext('2d');
-            lossChart = new Chart(ctx2, {
+            const ctxLoss = document.getElementById('lossChart').getContext('2d');
+            lossChart = new Chart(ctxLoss, {
                 type: 'line',
                 data: {
-                    labels: lossData.labels,
+                    labels: lossHistory.labels,
                     datasets: [{
                         label: 'Water Loss (%)',
-                        data: lossData.values,
-                        borderColor: '#ff9800',
-                        backgroundColor: 'rgba(255, 152, 0, 0.1)',
-                        tension: 0.4,
-                        fill: true
+                        data: lossHistory.values,
+                        borderColor: '#e67e22',
+                        backgroundColor: 'rgba(230, 126, 34, 0.1)',
+                        borderWidth: 2.5,
+                        tension: 0.3,
+                        fill: true,
+                        pointBackgroundColor: '#e67e22',
+                        pointRadius: 3
                     }]
                 },
                 options: {
                     responsive: true,
                     maintainAspectRatio: true,
                     plugins: {
-                        legend: {
-                            position: 'top',
-                        }
+                        legend: { position: 'top' },
+                        tooltip: { callbacks: { label: (ctx) => `${ctx.raw.toFixed(1)}% loss` } }
                     },
                     scales: {
-                        y: {
-                            beginAtZero: true,
-                            max: 100,
-                            title: {
-                                display: true,
-                                text: 'Loss Percentage (%)'
-                            }
-                        },
-                        x: {
-                            title: {
-                                display: true,
-                                text: 'Time'
-                            }
-                        }
+                        y: { beginAtZero: true, max: 100, title: { display: true, text: 'Loss Percentage (%)' } },
+                        x: { title: { display: true, text: 'Recent Updates' } }
                     }
                 }
             });
         }
 
-        // Update charts with new data
-        function updateCharts(timestamp, flow1, flow2, loss) {
-            const time = new Date(timestamp).toLocaleTimeString();
+        // update charts with new reading
+        function updateCharts(timestampLabel, flow1, flow2, loss) {
+            // Flow chart
+            flowHistory.labels.push(timestampLabel);
+            flowHistory.inlet.push(flow1);
+            flowHistory.outlet.push(flow2);
             
-            // Update flow chart
-            flowData.labels.push(time);
-            flowData.inlet.push(flow1);
-            flowData.outlet.push(flow2);
+            // Loss chart
+            lossHistory.labels.push(timestampLabel);
+            lossHistory.values.push(loss);
             
-            // Update loss chart
-            lossData.labels.push(time);
-            lossData.values.push(loss);
-            
-            // Keep only last MAX_DATA_POINTS
-            if (flowData.labels.length > MAX_DATA_POINTS) {
-                flowData.labels.shift();
-                flowData.inlet.shift();
-                flowData.outlet.shift();
-                lossData.labels.shift();
-                lossData.values.shift();
+            // trim
+            if (flowHistory.labels.length > MAX_POINTS) {
+                flowHistory.labels.shift();
+                flowHistory.inlet.shift();
+                flowHistory.outlet.shift();
+                lossHistory.labels.shift();
+                lossHistory.values.shift();
             }
             
-            // Update charts
             flowChart.update();
             lossChart.update();
         }
 
-        // Update dashboard with real-time data
-        function updateDashboard(data) {
-            const flow1 = data.flow1 || 0;
-            const flow2 = data.flow2 || 0;
-            const loss = data.lossPercent || 0;
-            const leakage = data.leakage || false;
-            const timestamp = data.timestamp || Date.now();
+        // update trends arrows
+        function updateTrends(currentFlow1, currentFlow2, currentLoss) {
+            if (prevFlow1 !== null) {
+                const flow1Diff = currentFlow1 - prevFlow1;
+                const flow2Diff = currentFlow2 - prevFlow2;
+                const lossDiff = currentLoss - prevLoss;
+                
+                document.getElementById('flow1Trend').innerHTML = flow1Diff > 0 ? 
+                    `<i class="fas fa-arrow-up"></i> +${flow1Diff.toFixed(1)} L/min` : 
+                    flow1Diff < 0 ? `<i class="fas fa-arrow-down"></i> ${flow1Diff.toFixed(1)} L/min` : 
+                    `<i class="fas fa-minus"></i> Stable`;
+                
+                document.getElementById('flow2Trend').innerHTML = flow2Diff > 0 ? 
+                    `<i class="fas fa-arrow-up"></i> +${flow2Diff.toFixed(1)} L/min` : 
+                    flow2Diff < 0 ? `<i class="fas fa-arrow-down"></i> ${flow2Diff.toFixed(1)} L/min` : 
+                    `<i class="fas fa-minus"></i> Stable`;
+                
+                document.getElementById('lossTrend').innerHTML = lossDiff > 0 ? 
+                    `<i class="fas fa-arrow-up"></i> +${lossDiff.toFixed(1)}%` : 
+                    lossDiff < 0 ? `<i class="fas fa-arrow-down"></i> ${lossDiff.toFixed(1)}%` : 
+                    `<i class="fas fa-balance-scale"></i> No change`;
+            } else {
+                document.getElementById('flow1Trend').innerHTML = `<i class="fas fa-chart-line"></i> Monitoring...`;
+                document.getElementById('flow2Trend').innerHTML = `<i class="fas fa-chart-line"></i> Monitoring...`;
+                document.getElementById('lossTrend').innerHTML = `<i class="fas fa-chart-line"></i> Calculating`;
+            }
+            prevFlow1 = currentFlow1;
+            prevFlow2 = currentFlow2;
+            prevLoss = currentLoss;
+        }
 
-            // Update card values
+        // update valve status UI (based on leak / loss)
+        function updateValveUI(leakDetected, lossPercent, flow1) {
+            const valveLed = document.getElementById('valveLed');
+            const valveTextSpan = document.getElementById('valveText');
+            
+            // Logic similar to ESP32: if leak (outlet < 5% of inlet) OR loss > 20% => CLOSE valve
+            let valveClosed = false;
+            if (flow1 > 0.5) {
+                if (leakDetected || lossPercent > 20) {
+                    valveClosed = true;
+                }
+            }
+            
+            if (valveClosed) {
+                valveLed.className = 'valve-led closed';
+                valveTextSpan.innerHTML = '🔒 Valve CLOSED · Emergency Stop';
+                valveTextSpan.style.color = '#e74c3c';
+            } else {
+                valveLed.className = 'valve-led';
+                valveTextSpan.innerHTML = '💧 Valve OPEN · Water Flowing';
+                valveTextSpan.style.color = '#2c3e50';
+            }
+        }
+
+        // Main dashboard updater
+        function updateDashboard(snapshotData) {
+            if (!snapshotData) return;
+            
+            // Read fields exactly matching ESP32 writes
+            let flow1 = (snapshotData.flow1 !== undefined) ? parseFloat(snapshotData.flow1) : 0;
+            let flow2 = (snapshotData.flow2 !== undefined) ? parseFloat(snapshotData.flow2) : 0;
+            let loss = (snapshotData.loss !== undefined) ? parseFloat(snapshotData.loss) : 0;
+            let leak = (snapshotData.leak !== undefined) ? snapshotData.leak : false;
+            let rawTimestamp = snapshotData.time || snapshotData.timestamp || Date.now();
+            let timestampMs = (typeof rawTimestamp === 'number') ? rawTimestamp : Date.now();
+            
+            // noise guard (ESP32 filters already but safe)
+            if (flow1 < 0) flow1 = 0;
+            if (flow2 < 0) flow2 = 0;
+            if (loss < 0) loss = 0;
+            if (loss > 100) loss = 100;
+            
+            // re-calc loss for safety (if needed)
+            if (flow1 > 0.1) {
+                let calcLoss = ((flow1 - flow2) / flow1) * 100;
+                if (calcLoss < 0) calcLoss = 0;
+                loss = calcLoss;
+            } else {
+                loss = 0;
+            }
+            
+            // leak detection logic: if flow1 > 0 and outlet is less than 5% of inlet => leak
+            const isLeaking = (flow1 > 0.5 && flow2 < (flow1 * 0.05));
+            const finalLeak = leak || isLeaking;
+            
+            // Update cards
             document.getElementById('flow1Value').innerHTML = flow1.toFixed(1);
             document.getElementById('flow2Value').innerHTML = flow2.toFixed(1);
             document.getElementById('lossValue').innerHTML = loss.toFixed(1);
             
-            // Update leak status
             const leakStatusElem = document.getElementById('leakStatus');
             const leakAlertElem = document.getElementById('leakAlert');
+            const alertCardDiv = document.getElementById('alertCard');
+            const bodyElem = document.body;
             
-            if (leakage) {
-                leakStatusElem.innerHTML = 'LEAK DETECTED!';
-                leakStatusElem.style.color = '#ff0000';
-                leakAlertElem.innerHTML = '⚠ URGENT: Water Leak Detected!';
+            if (finalLeak) {
+                leakStatusElem.innerHTML = '⚠️ LEAK DETECTED!';
+                leakStatusElem.style.color = '#ffcccc';
+                leakAlertElem.innerHTML = '🚨 URGENT: Water leak suspected! Check system.';
                 leakAlertElem.className = 'alert-status leak';
-                
-                // Add visual alert
-                document.body.style.backgroundColor = 'rgba(255, 0, 0, 0.05)';
+                alertCardDiv.style.animation = 'subtle-pulse 0.8s infinite';
+                bodyElem.classList.add('alert-active');
             } else {
                 leakStatusElem.innerHTML = 'NORMAL';
                 leakStatusElem.style.color = 'white';
-                leakAlertElem.innerHTML = '✓ No Leak Detected';
+                leakAlertElem.innerHTML = '✓ No Leak · System integrity OK';
                 leakAlertElem.className = 'alert-status normal';
-                document.body.style.backgroundColor = '';
+                alertCardDiv.style.animation = 'subtle-pulse 2s infinite';
+                bodyElem.classList.remove('alert-active');
             }
             
-            // Update trends (simple comparison with previous values)
-            if (window.previousData) {
-                const flow1Trend = flow1 - window.previousData.flow1;
-                const flow2Trend = flow2 - window.previousData.flow2;
-                const lossTrend = loss - window.previousData.lossPercent;
-                
-                document.getElementById('flow1Trend').innerHTML = flow1Trend > 0 ? 
-                    `<i class="fas fa-arrow-up"></i> +${flow1Trend.toFixed(1)} L/min` : 
-                    flow1Trend < 0 ? `<i class="fas fa-arrow-down"></i> ${flow1Trend.toFixed(1)} L/min` : '→ Stable';
-                
-                document.getElementById('flow2Trend').innerHTML = flow2Trend > 0 ? 
-                    `<i class="fas fa-arrow-up"></i> +${flow2Trend.toFixed(1)} L/min` : 
-                    flow2Trend < 0 ? `<i class="fas fa-arrow-down"></i> ${flow2Trend.toFixed(1)} L/min` : '→ Stable';
-                
-                document.getElementById('lossTrend').innerHTML = lossTrend > 0 ? 
-                    `<i class="fas fa-arrow-up"></i> +${lossTrend.toFixed(1)}%` : 
-                    lossTrend < 0 ? `<i class="fas fa-arrow-down"></i> ${lossTrend.toFixed(1)}%` : '→ Stable';
-            }
+            // update trends
+            updateTrends(flow1, flow2, loss);
             
-            window.previousData = { flow1, flow2, lossPercent: loss };
+            // generate label (HH:MM:SS)
+            const date = new Date(timestampMs);
+            const timeLabel = date.toLocaleTimeString([], { hour: '2-digit', minute:'2-digit', second:'2-digit' });
             
-            // Update charts
-            updateCharts(timestamp, flow1, flow2, loss);
+            // update charts
+            updateCharts(timeLabel, flow1, flow2, loss);
             
-            // Add to table
-            addToTable(timestamp, flow1, flow2, loss, leakage);
+            // Update Valve UI simulation (consistent with ESP32 control logic)
+            updateValveUI(finalLeak, loss, flow1);
+            
+            // add to recent table
+            addToTable(date, flow1, flow2, loss, finalLeak);
         }
-
-        // Add data to table
-        function addToTable(timestamp, flow1, flow2, loss, leakage) {
+        
+        // Add row to table
+        function addToTable(dateObj, flow1, flow2, loss, leakFlag) {
             const tableBody = document.getElementById('tableBody');
-            const time = new Date(timestamp).toLocaleString();
+            const formattedTime = dateObj.toLocaleString();
             const row = document.createElement('tr');
+            if (leakFlag) row.classList.add('leak-row');
+            
+            // Solenoid status mirror
+            let valveState = (flow1 > 0.5 && (leakFlag || loss > 20)) ? "CLOSED" : "OPEN";
+            let valveIcon = valveState === "CLOSED" ? "🔴 Closed" : "🟢 Open";
             
             row.innerHTML = `
-                <td>${time}</td>
-                <td>${flow1.toFixed(2)}</td>
-                <td>${flow2.toFixed(2)}</td>
-                <td>${loss.toFixed(2)}%</td>
-                <td style="color: ${leakage ? '#f44336' : '#4caf50'}; font-weight: bold;">
-                    ${leakage ? 'LEAK!' : 'Normal'}
+                <td>${formattedTime}</td>
+                <td><strong>${flow1.toFixed(2)}</strong> L/min</td>
+                <td>${flow2.toFixed(2)} L/min</td>
+                <td style="color: ${loss > 15 ? '#e67e22' : '#2c3e50'};">${loss.toFixed(1)}%</td>
+                <td style="color: ${leakFlag ? '#e74c3c' : '#27ae60'}; font-weight: bold;">
+                    ${leakFlag ? '<i class="fas fa-skull-crosswalk"></i> LEAK' : '<i class="fas fa-check-circle"></i> NORMAL'}
                 </td>
+                <td>${valveIcon}</td>
             `;
             
             tableBody.insertBefore(row, tableBody.firstChild);
-            
-            // Keep only last 10 rows
-            while (tableBody.children.length > 10) {
+            // Keep last 12 rows for cleanliness
+            while (tableBody.children.length > 12) {
                 tableBody.removeChild(tableBody.lastChild);
             }
         }
-
-        // Listen for real-time updates from Firebase
-        function listenForUpdates() {
+        
+        // Listen to realtime Firebase: path /water
+        let firebaseListener = null;
+        
+        function startFirebaseListener() {
             const waterRef = database.ref('/water');
-            
-            waterRef.on('value', (snapshot) => {
+            firebaseListener = waterRef.on('value', (snapshot) => {
                 const data = snapshot.val();
                 if (data) {
                     updateDashboard(data);
                     updateConnectionStatus(true);
+                } else {
+                    // no data yet, maybe esp32 not pushing
+                    console.log("Waiting for ESP32 data...");
                 }
             }, (error) => {
-                console.error('Firebase error:', error);
+                console.error("Firebase read error:", error);
                 updateConnectionStatus(false);
             });
         }
-
-        // Update connection status
+        
+        // connection status manager
         function updateConnectionStatus(connected) {
-            const statusDot = document.getElementById('statusDot');
-            const statusText = document.getElementById('statusText');
-            
+            const dot = document.getElementById('statusDot');
+            const textSpan = document.getElementById('statusText');
             if (connected) {
-                statusDot.className = 'status-dot';
-                statusText.innerHTML = 'Connected to Firebase';
-                statusText.style.color = '#4caf50';
+                dot.className = 'status-dot';
+                textSpan.innerHTML = 'Live · Firebase connected';
+                textSpan.style.color = '#ccffcc';
             } else {
-                statusDot.className = 'status-dot disconnected';
-                statusText.innerHTML = 'Disconnected - Retrying...';
-                statusText.style.color = '#f44336';
+                dot.className = 'status-dot disconnected';
+                textSpan.innerHTML = '⚠️ Disconnected · retrying';
+                textSpan.style.color = '#ffaaaa';
             }
         }
-
-        // Initial data fetch
-        function fetchInitialData() {
-            const waterRef = database.ref('/water');
-            waterRef.limitToLast(1).once('value', (snapshot) => {
-                const data = snapshot.val();
-                if (data) {
-                    const latestData = Object.values(data)[0];
-                    if (latestData) {
-                        updateDashboard(latestData);
-                    }
+        
+        // monitor .info/connected for robust status
+        function monitorConnection() {
+            const connectedRef = database.ref('.info/connected');
+            connectedRef.on('value', (snap) => {
+                if (snap.val() === true) {
+                    updateConnectionStatus(true);
+                } else {
+                    updateConnectionStatus(false);
                 }
             });
         }
-
-        // Initialize the dashboard
+        
+        // fetch last known data point on load
+        function fetchLatestSnapshot() {
+            const waterRef = database.ref('/water');
+            waterRef.limitToLast(1).once('value').then((snapshot) => {
+                const data = snapshot.val();
+                if (data) {
+                    const latest = Object.values(data)[0];
+                    if (latest) updateDashboard(latest);
+                }
+            }).catch(err => console.warn("initial fetch", err));
+        }
+        
+        // demo data fallback if needed (but actual ESP32 will provide)
+        // everything will update from firebase
+        
+        // ---- INIT ----
         function init() {
             initCharts();
-            listenForUpdates();
-            fetchInitialData();
+            startFirebaseListener();
+            monitorConnection();
+            fetchLatestSnapshot();
             
-            // Update connection status every 5 seconds
+            // optional: refresh trends to avoid stale
             setInterval(() => {
-                if (database.ref('.info/connected')) {
-                    database.ref('.info/connected').on('value', (snap) => {
-                        updateConnectionStatus(snap.val());
-                    });
-                }
-            }, 5000);
+                // just ensure charts refresh if needed
+                if (flowChart) flowChart.update('none');
+                if (lossChart) lossChart.update('none');
+            }, 3000);
         }
-
-        // Start the application
+        
+        // start dashboard
         init();
     </script>
 </body>
